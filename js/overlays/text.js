@@ -247,7 +247,7 @@ function drawLowerThirdOverlay(ctx, W, H, cr, cg, cb) {
   const line2Y = barY + barH * 0.72;
 
   /* Line 1 — song title (white, large, weight 600) */
-  const title = params.overlayText.trim();
+  const title = params.songTitle.trim();
   if (title) {
     ctx.font         = `600 ${params.overlayFontSize * 1.2}px ${params.overlayFontFamily}`;
     ctx.textBaseline = 'middle';
@@ -257,7 +257,7 @@ function drawLowerThirdOverlay(ctx, W, H, cr, cg, cb) {
   }
 
   /* Line 2 — subtitle (accent color, smaller) */
-  const sub = params.overlaySubtext.trim();
+  const sub = params.songArtist.trim();
   if (sub) {
     ctx.font      = `${params.overlayFontSize * 0.72}px ${params.overlayFontFamily}`;
     ctx.fillStyle = accentHex;
@@ -271,11 +271,12 @@ function drawTextOverlay(ctx, logicalW, logicalH) {
   if (!params.overlayEnabled) return;
   const t            = (Clock.now() - textOverlayStartTime) / 1000;
   const W            = logicalW, H = logicalH;
-  const text         = params.overlayText;
+  /* Blank overlay text falls back to the song title */
+  const text         = params.overlayText.trim() ? params.overlayText : params.songTitle;
   const [cr, cg, cb] = hexToRgb(params.overlayColor);
 
   if (params.overlayStyle === 'lower-third') {
-    /* Lower-third has its own guard (phase gate) and doesn't need overlayText */
+    /* Lower-third has its own guard (phase gate) and uses the song title / artist */
     ctx.save();
     drawLowerThirdOverlay(ctx, W, H, cr, cg, cb);
     ctx.restore();

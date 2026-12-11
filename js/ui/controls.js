@@ -100,6 +100,17 @@ function syncControlsToParams(currentMode) {
   document.getElementById('ctrl-barcount').value = params.barCount;
   document.getElementById('val-barcount').textContent = params.barCount;
 
+  /* song details */
+  document.getElementById('ctrl-song-title').value  = params.songTitle;
+  document.getElementById('ctrl-song-artist').value = params.songArtist;
+
+  /* beat detection */
+  BeatDetector.setEnabled(params.beatEnabled);
+  BeatDetector.setMultiplier(params.beatSensitivity);
+  document.getElementById('ctrl-beat-enabled').classList.toggle('active', params.beatEnabled);
+  document.getElementById('ctrl-beat-sensitivity').value = params.beatSensitivity;
+  document.getElementById('val-beat-sensitivity').textContent = params.beatSensitivity.toFixed(2);
+
   /* overlay */
   document.getElementById('ctrl-overlay-enabled').classList.toggle('active', params.overlayEnabled);
   document.getElementById('ctrl-overlay-text').value = params.overlayText;
@@ -112,12 +123,10 @@ function syncControlsToParams(currentMode) {
   document.querySelectorAll('.style-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.style === params.overlayStyle);
   });
-  document.getElementById('ctrl-overlay-subtext').value = params.overlaySubtext;
   document.getElementById('ctrl-overlay-duration').value = params.overlayDuration;
   document.getElementById('val-overlay-duration').textContent =
     params.overlayDuration === 0 ? 'Always' : params.overlayDuration + 's';
-  document.getElementById('lower-third-controls').style.display =
-    params.overlayStyle === 'lower-third' ? '' : 'none';
+  _syncLowerThirdRows();
 
   /* background */
   document.getElementById('ctrl-bg-opacity').value = params.bgOpacity;
@@ -178,6 +187,13 @@ function syncControlsToParams(currentMode) {
   /* Resolution */
   const resSel = document.getElementById('ctrl-record-resolution');
   if (resSel) resSel.value = params.recordResolution || '1080p';
+  const fpsSel = document.getElementById('ctrl-record-fps');
+  if (fpsSel) fpsSel.value = String(params.recordFps || 30);
+  if (_updateYtLabelFn) _updateYtLabelFn();
+
+  /* Bindings + layer list */
+  syncBindingControls();
+  refreshLayerList();
 
   /* Layers enabled */
   const layEnabledBtn = document.getElementById('ctrl-layers-enabled');
@@ -185,8 +201,6 @@ function syncControlsToParams(currentMode) {
 
   /* artist card */
   document.getElementById('ctrl-artist-card-enabled').classList.toggle('active', params.artistCardEnabled);
-  document.getElementById('ctrl-artist-name').value = params.artistCardName;
-  document.getElementById('ctrl-track-title').value = params.artistCardTitle;
   document.getElementById('ctrl-artist-card-opacity').value = params.artistCardOpacity;
   document.getElementById('val-artist-card-opacity').textContent = params.artistCardOpacity.toFixed(1);
   document.getElementById('ctrl-artist-card-timer-enabled').classList.toggle('active', params.artistCardTimerEnabled);
@@ -194,6 +208,13 @@ function syncControlsToParams(currentMode) {
   document.getElementById('val-artist-card-timer-duration').textContent = params.artistCardTimerDuration + 's';
   document.getElementById('row-artist-card-timer-duration').style.display =
     params.artistCardTimerEnabled ? '' : 'none';
+}
+
+/* Lower Third uses the song title/artist, so the free-text field is hidden */
+function _syncLowerThirdRows() {
+  const lt = params.overlayStyle === 'lower-third';
+  document.getElementById('lower-third-controls').style.display = lt ? '' : 'none';
+  document.getElementById('row-overlay-text').style.display     = lt ? 'none' : '';
 }
 
 function applyTheme(index, canvasWrap, barsGradHRef, vignetteWRef, vignettHRef) {
@@ -358,15 +379,19 @@ function initVisualControls(markModifiedFn) {
 function initBeatControls(markModifiedFn, getBeatFlashStart, setBeatFlashStart) {
   document.getElementById('ctrl-beat-enabled').addEventListener('click', e => {
     const on = !BeatDetector.isEnabled();
+    params.beatEnabled = on;
     BeatDetector.setEnabled(on);
     e.currentTarget.classList.toggle('active', on);
     if (!on) setBeatFlashStart(-Infinity); /* cancel any live flash */
+    markModifiedFn();
   });
 
   document.getElementById('ctrl-beat-sensitivity').addEventListener('input', e => {
     const val = parseFloat(e.target.value);
     document.getElementById('val-beat-sensitivity').textContent = val.toFixed(2);
+    params.beatSensitivity = val;
     BeatDetector.setMultiplier(val);
+    markModifiedFn();
   });
 }
 
@@ -446,8 +471,7 @@ function initTextOverlayControls(markModifiedFn) {
       params.overlayStyle = def.id;
       resetOverlayTimer();
       document.querySelectorAll('.style-btn').forEach(b => b.classList.toggle('active', b.dataset.style === def.id));
-      document.getElementById('lower-third-controls').style.display =
-        def.id === 'lower-third' ? '' : 'none';
+      _syncLowerThirdRows();
       if (def.id === 'lower-third' && params.overlayEnabled) triggerLowerThird();
       markModifiedFn();
     });
@@ -489,9 +513,12 @@ function initTextOverlayControls(markModifiedFn) {
     markModifiedFn();
   });
 
-  document.getElementById('ctrl-overlay-subtext').addEventListener('input', e => {
-    params.overlaySubtext = e.target.value;
-    markModifiedFn();
+  /* Song details are not part of a look, so editing them keeps the active preset */
+  document.getElementById('ctrl-song-title').addEventListener('input', e => {
+    params.songTitle = e.target.value;
+  });
+  document.getElementById('ctrl-song-artist').addEventListener('input', e => {
+    params.songArtist = e.target.value;
   });
 
   document.getElementById('ctrl-overlay-duration').addEventListener('input', e => {
@@ -649,16 +676,6 @@ function initArtistCardControls(markModifiedFn, loadArtistImageFromFile, clearAr
     markModifiedFn();
   });
 
-  document.getElementById('ctrl-artist-name').addEventListener('input', e => {
-    params.artistCardName = e.target.value;
-    markModifiedFn();
-  });
-
-  document.getElementById('ctrl-track-title').addEventListener('input', e => {
-    params.artistCardTitle = e.target.value;
-    markModifiedFn();
-  });
-
   document.getElementById('btn-load-artist-img').addEventListener('click', () => {
     document.getElementById('artist-img-file-input').click();
   });
@@ -668,12 +685,10 @@ function initArtistCardControls(markModifiedFn, loadArtistImageFromFile, clearAr
     if (!file) return;
     loadArtistImageFromFile(file);
     e.target.value = '';
-    markModifiedFn();
   });
 
   document.getElementById('btn-clear-artist-img').addEventListener('click', () => {
     clearArtistImage();
-    markModifiedFn();
   });
 
   document.getElementById('ctrl-artist-card-opacity').addEventListener('input', e => {
@@ -826,7 +841,6 @@ function initBPMControls(markModifiedFn) {
     params.bpm = Math.round(BPMClock.getBPM());
     bpmInput.value  = params.bpm;
     bpmDisplay.textContent = params.bpm + ' BPM';
-    markModifiedFn();
   });
 
   bpmInput.addEventListener('input', () => {
@@ -834,7 +848,6 @@ function initBPMControls(markModifiedFn) {
     params.bpm = v;
     BPMClock.setBPM(v);
     bpmDisplay.textContent = v + ' BPM';
-    markModifiedFn();
   });
 
   subdivSel.addEventListener('change', () => {
@@ -911,6 +924,26 @@ function _makeBindingRow(elementKey, label) {
   return row;
 }
 
+const BINDING_KEYS = ['circle', 'bar', 'ring', 'label'];
+
+/* Push params.bindings back into the binding rows (after a look is applied) */
+function syncBindingControls() {
+  if (!params.bindings || !document.getElementById('binding-rows')) return;
+  BINDING_KEYS.forEach(key => {
+    const b = params.bindings[key];
+    const el = id => document.getElementById(`ctrl-bind-${key}-${id}`);
+    if (!b || !el('enabled')) return;
+    el('enabled').classList.toggle('active', !!b.enabled);
+    el('band').value  = b.band;
+    el('color').value = b.color || '#ffffff';
+    if (el('label')) el('label').value = b.label || '';
+    el('min').value = b.minVal;
+    el('max').value = b.maxVal;
+    document.getElementById(`val-bind-${key}-min`).textContent = (+b.minVal).toFixed(2);
+    document.getElementById(`val-bind-${key}-max`).textContent = (+b.maxVal).toFixed(2);
+  });
+}
+
 function initBindingControls(markModifiedFn) {
   const container = document.getElementById('binding-rows');
   if (!container) return;
@@ -926,40 +959,41 @@ function initBindingControls(markModifiedFn) {
     const row = _makeBindingRow(key, label);
     container.appendChild(row);
 
-    const b = params.bindings[key];
+    /* Look up the binding at event time: applying a look replaces params.bindings */
+    const bind = () => params.bindings[key];
 
     document.getElementById(`ctrl-bind-${key}-enabled`).addEventListener('click', e => {
-      b.enabled = !b.enabled;
-      e.currentTarget.classList.toggle('active', b.enabled);
+      bind().enabled = !bind().enabled;
+      e.currentTarget.classList.toggle('active', bind().enabled);
       markModifiedFn();
     });
 
     document.getElementById(`ctrl-bind-${key}-band`).addEventListener('change', e => {
-      b.band = e.target.value;
+      bind().band = e.target.value;
       markModifiedFn();
     });
 
     document.getElementById(`ctrl-bind-${key}-color`).addEventListener('input', e => {
-      b.color = e.target.value;
+      bind().color = e.target.value;
       markModifiedFn();
     });
 
     if (key === 'label') {
       document.getElementById(`ctrl-bind-${key}-label`).addEventListener('input', e => {
-        b.label = e.target.value;
+        bind().label = e.target.value;
         markModifiedFn();
       });
     }
 
     document.getElementById(`ctrl-bind-${key}-min`).addEventListener('input', e => {
-      b.minVal = parseFloat(e.target.value);
-      document.getElementById(`val-bind-${key}-min`).textContent = b.minVal.toFixed(2);
+      bind().minVal = parseFloat(e.target.value);
+      document.getElementById(`val-bind-${key}-min`).textContent = bind().minVal.toFixed(2);
       markModifiedFn();
     });
 
     document.getElementById(`ctrl-bind-${key}-max`).addEventListener('input', e => {
-      b.maxVal = parseFloat(e.target.value);
-      document.getElementById(`val-bind-${key}-max`).textContent = b.maxVal.toFixed(2);
+      bind().maxVal = parseFloat(e.target.value);
+      document.getElementById(`val-bind-${key}-max`).textContent = bind().maxVal.toFixed(2);
       markModifiedFn();
     });
   });
@@ -1088,6 +1122,7 @@ function _renderLayerList(container, markModifiedFn) {
 }
 
 let _syncLayerEnabledBtn = () => {};
+let refreshLayerList     = () => {};
 
 function initLayerControls(markModifiedFn) {
   const enableBtn  = document.getElementById('ctrl-layers-enabled');
@@ -1099,6 +1134,10 @@ function initLayerControls(markModifiedFn) {
 
   _syncLayerEnabledBtn = () => {
     enableBtn.classList.toggle('active', params.layersEnabled);
+  };
+  refreshLayerList = () => {
+    _syncLayerEnabledBtn();
+    _renderLayerList(container, markModifiedFn);
   };
 
   enableBtn.addEventListener('click', () => {

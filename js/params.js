@@ -2,6 +2,9 @@
    PARAMS  — single source of truth for all control state
 ═══════════════════════════════════════════════════════════════ */
 const params = {
+  /* song details — per track, never stored in presets / looks */
+  songTitle:    '',
+  songArtist:   '',
   mode:         'bars',
   fftSize:      8192,
   smoothing:    0.80,
@@ -22,7 +25,6 @@ const params = {
   overlayColor:      '#ffffff',
   overlayOpacity:    1.0,
   overlayStyle:      'scroll',
-  overlaySubtext:    '',
   overlayDuration:   0,
   /* background image */
   bgOpacity:  1.0,
@@ -47,15 +49,16 @@ const params = {
   showTimer: false,
   /* artist card */
   artistCardEnabled:       false,
-  artistCardName:          '',
-  artistCardTitle:         '',
   artistCardOpacity:       1.0,
   artistCardTimerEnabled:  false,
   artistCardTimerDuration: 5,
   /* FX post-processing */
   fxMode:      'none',
   fxIntensity: 0.5,
-  /* BPM clock */
+  /* beat detection */
+  beatEnabled:     true,
+  beatSensitivity: 1.4,
+  /* BPM clock (the tempo value itself is a song detail) */
   bpmEnabled:      false,
   bpm:             120,
   bpmSubdivision:  1,

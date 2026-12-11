@@ -26,13 +26,15 @@ function decodePreset(s) {
     const pad = b64 + '=='.slice(0, (4 - b64.length % 4) % 4);
     const json = decodeURIComponent(escape(atob(pad)));
     const obj = JSON.parse(json);
-    if (obj && obj.version === 1) return obj;
+    if (obj && (obj.version === 1 || obj.version === 2)) return obj;
   } catch (_) {}
   return null;
 }
 
 let activePresetName = null;
 function clearActivePresetName() { activePresetName = null; }
+function getActivePresetName()   { return activePresetName; }
+function setActivePresetName(n)  { activePresetName = n; refreshPresetGrid(); }
 
 const LS_KEY = 'audio-viz-presets-v1';
 
@@ -92,10 +94,10 @@ function refreshPresetGrid() {
     if (preset._saved) {
       card.querySelector('.preset-delete').addEventListener('click', e => {
         e.stopPropagation();
+        if (!confirm(`Delete the look "${preset.name}"?`)) return;
         const updated = loadSavedPresets().filter(p => p.name !== preset.name);
         persistSavedPresets(updated);
-        localStorage.removeItem(`audio-viz-bg-${preset.name}`);
-        localStorage.removeItem(`audio-viz-radial-img-${preset.name}`);
+        deleteLookImages(preset.name);
         if (activePresetName === preset.name) activePresetName = null;
         refreshPresetGrid();
       });
@@ -105,186 +107,116 @@ function refreshPresetGrid() {
   });
 }
 
-function applyPreset(preset, writeToHash = true) {
-  AudioEngine.setFftSize(preset.fftSize);
-  AudioEngine.setSmoothing(preset.smoothing);
-  AudioEngine.setGain(preset.gain);
-  params.freqScale    = preset.freqScale ?? 'log';
-  params.motionAmount = preset.motionAmount;
-  params.trailAlpha   = preset.trailAlpha   ?? 0.0;
-  params.mirror       = preset.mirror;
-  params.fill         = preset.fill;
-  params.barCount     = preset.barCount;
-  barHeights.fill(0);
+function _legacyImageKey(slot, name) {
+  return slot === 'bg' ? `audio-viz-bg-${name}` : `audio-viz-radial-img-${name}`;
+}
 
-  params.overlayEnabled    = preset.overlayEnabled    ?? false;
-  params.overlayText       = preset.overlayText       ?? '';
-  params.overlayFontSize   = preset.overlayFontSize   ?? 48;
-  params.overlayFontFamily = preset.overlayFontFamily ?? 'sans-serif';
-  params.overlayColor      = preset.overlayColor      ?? '#ffffff';
-  params.overlayOpacity    = preset.overlayOpacity    ?? 1.0;
-  params.overlayStyle      = preset.overlayStyle      ?? 'scroll';
-  params.overlaySubtext    = preset.overlaySubtext    ?? '';
-  params.overlayDuration   = preset.overlayDuration   ?? 0;
+function deleteLookImages(name) {
+  for (const slot of LOOK_IMAGE_SLOTS) {
+    ImageStore.del(`look:${name}:${slot}`);
+    localStorage.removeItem(_legacyImageKey(slot, name));
+  }
+}
+
+let _applyToken = 0;
+
+/* Apply a look / preset.
+   images: 'saved' — load the look's own background + radial images (or clear them)
+           'clear' — clear them (built-in presets)
+           'keep'  — leave the current images alone (shared links, session restore) */
+function applyPreset(preset, { images = preset._saved ? 'saved' : 'clear', writeToHash = true } = {}) {
+  const token = ++_applyToken;
+
+  /* Clearing an image resets its opacity / blend params, so do it before
+     the look's params are applied. Loading one doesn't touch params. */
+  if (images === 'clear') {
+    clearBackground();
+    clearRadialImage();
+  } else if (images === 'saved' && preset.name) {
+    for (const slot of LOOK_IMAGE_SLOTS) {
+      const legacy = localStorage.getItem(_legacyImageKey(slot, preset.name));
+      const hasIdb = !!(preset.images && preset.images[slot]);
+      if (!hasIdb && !legacy) { IMAGE_SLOTS[slot].clear(); continue; }
+      (async () => {
+        let blob = hasIdb ? await ImageStore.get(`look:${preset.name}:${slot}`) : null;
+        if (!blob && legacy) {
+          try { blob = await (await fetch(legacy)).blob(); } catch (_) {}
+        }
+        if (token !== _applyToken) return;   /* another look was picked meanwhile */
+        if (blob) IMAGE_SLOTS[slot].load(blob);
+      })();
+    }
+  }
+
+  applyLookParams(preset);
+
+  AudioEngine.setFftSize(params.fftSize);
+  AudioEngine.setSmoothing(params.smoothing);
+  AudioEngine.setGain(params.gain);
+  barHeights.fill(0);
   resetOverlayTimer();
   if (params.overlayEnabled && params.overlayStyle === 'lower-third') triggerLowerThird();
 
-  /* background */
-  params.bgOpacity  = preset.bgOpacity  ?? 1.0;
-  params.bgBlend    = preset.bgBlend    ?? 'normal';
-  params.bgFit      = preset.bgFit      ?? 'cover';
-  params.bgGradient = preset.bgGradient ?? false;
-  params.radialImgOpacity = preset.radialImgOpacity ?? 1.0;
-  params.radialShape      = preset.radialShape      ?? 'circle';
-
-  /* bloom */
-  params.bloomIntensity = preset.bloomIntensity ?? 0;
-
-  /* particles */
-  params.particleDensity = preset.particleDensity ?? 200;
-
-  /* terrain */
-  params.terrainSpeed = preset.terrainSpeed ?? 1;
-
-  /* progress bar */
-  params.progressBar = preset.progressBar ?? false;
-
-  /* elapsed timer */
-  params.showTimer = preset.showTimer ?? false;
-
-  /* artist card (image is not serialized — loaded separately by user) */
-  params.artistCardEnabled  = preset.artistCard?.enabled  ?? false;
-  params.artistCardName     = preset.artistCard?.artistName ?? '';
-  params.artistCardTitle    = preset.artistCard?.trackTitle  ?? '';
-  params.artistCardOpacity  = preset.artistCard?.opacity   ?? 1.0;
-
-  if (preset.name) {
-    const storedImg = localStorage.getItem(`audio-viz-bg-${preset.name}`);
-    if (storedImg) {
-      loadBackgroundFromDataUrl(storedImg);
-    } else {
-      clearBackground();
-      /* Restore params that clearBackground reset */
-      params.bgOpacity = preset.bgOpacity ?? 1.0;
-      params.bgBlend   = preset.bgBlend   ?? 'normal';
-      params.bgFit     = preset.bgFit     ?? 'cover';
-    }
-
-    const storedRadialImg = localStorage.getItem(`audio-viz-radial-img-${preset.name}`);
-    if (storedRadialImg) {
-      loadRadialImageFromDataUrl(storedRadialImg);
-    } else {
-      clearRadialImage();
-      params.radialImgOpacity = preset.radialImgOpacity ?? 1.0;
-    }
-  } else {
-    clearBackground();
-    clearRadialImage();
-  }
-
-  _applyThemeCb(preset.theme);
-  _switchModeCb(preset.mode);
+  _applyThemeCb(params.theme);
+  _switchModeCb(lookMode(preset));
   _syncControlsCb();
 
   activePresetName = preset.name || null;
 
   if (writeToHash && preset.name) {
-    const encoded = encodePreset(preset);
+    const encoded = encodePreset({ ...captureLook(), name: preset.name });
     if (encoded) history.replaceState(null, '', '#' + encoded);
   }
 
   refreshPresetGrid();
 }
 
-function initSavePresetButton(getCurrentMode) {
-  document.getElementById('btn-save-preset').addEventListener('click', () => {
-    const raw = prompt('Preset name:');
-    if (!raw || !raw.trim()) return;
-    const name = raw.trim();
+function _saveCurrentLook(name) {
+  const isBuiltIn = BUILT_IN_PRESETS.some(p => p.name.toLowerCase() === name.toLowerCase());
+  if (isBuiltIn) {
+    showToast(`"${name}" is a built-in preset name. Pick another name.`, 'warn');
+    return false;
+  }
 
-    const preset = {
-      version: 1, name,
-      mode:         getCurrentMode(),
-      fftSize:      params.fftSize,
-      smoothing:    params.smoothing,
-      gain:         params.gain,
-      freqScale:    params.freqScale,
-      motionAmount: params.motionAmount,
-      trailAlpha:   params.trailAlpha,
-      mirror:       params.mirror,
-      fill:         params.fill,
-      barCount:     params.barCount,
-      theme:        params.theme,
-      themeName:    params.themeName,
-      overlayEnabled:    params.overlayEnabled,
-      overlayText:       params.overlayText,
-      overlayFontSize:   params.overlayFontSize,
-      overlayFontFamily: params.overlayFontFamily,
-      overlayColor:      params.overlayColor,
-      overlayOpacity:    params.overlayOpacity,
-      overlayStyle:      params.overlayStyle,
-      overlaySubtext:    params.overlaySubtext,
-      overlayDuration:   params.overlayDuration,
-      bgOpacity:  params.bgOpacity,
-      bgBlend:    params.bgBlend,
-      bgFit:      params.bgFit,
-      bgGradient: params.bgGradient,
-      radialImgOpacity: params.radialImgOpacity,
-      bloomIntensity:  params.bloomIntensity,
-      particleDensity: params.particleDensity,
-      terrainSpeed:    params.terrainSpeed,
-      progressBar:     params.progressBar,
-      showTimer:       params.showTimer,
-      /* image cannot be serialized — only text/opacity fields are saved */
-      artistCard: {
-        enabled:    params.artistCardEnabled,
-        artistName: params.artistCardName,
-        trackTitle: params.artistCardTitle,
-        opacity:    params.artistCardOpacity,
-      },
-    };
+  const preset = { ...captureLook(), name, images: {} };
+  for (const slot of LOOK_IMAGE_SLOTS) {
+    const blob = currentImageBlob(slot);
+    preset.images[slot] = !!blob;
+    ImageStore.put(`look:${name}:${slot}`, blob);
+    localStorage.removeItem(_legacyImageKey(slot, name));
+  }
 
-    const updated = loadSavedPresets().filter(p => p.name !== name);
-    updated.push(preset);
-    persistSavedPresets(updated);
+  const list = loadSavedPresets();
+  const idx  = list.findIndex(p => p.name === name);
+  if (idx >= 0) list[idx] = preset; else list.push(preset);
+  persistSavedPresets(list);
 
-    /* Optionally save background image to localStorage */
-    const bgImgKey = `audio-viz-bg-${name}`;
-    if (bgState.image) {
-      if (confirm('Include background image in this preset?\n(Stored locally only — not in shared links)')) {
-        try {
-          localStorage.setItem(bgImgKey, imageToDataUrl(bgState.image));
-        } catch (_) {
-          showToast('Could not save image — local storage may be full', 'warn');
-          localStorage.removeItem(bgImgKey);
-        }
-      } else {
-        localStorage.removeItem(bgImgKey);
-      }
-    } else {
-      localStorage.removeItem(bgImgKey);
+  activePresetName = name;
+  const encoded = encodePreset({ ...preset, images: undefined });
+  if (encoded) history.replaceState(null, '', '#' + encoded);
+  refreshPresetGrid();
+  showToast(idx >= 0 ? `Look "${name}" updated` : `Look "${name}" saved`, 'info');
+  return true;
+}
+
+function initSavePresetButton() {
+  const input = document.getElementById('ctrl-preset-name');
+  const save  = () => {
+    const name = input.value.trim();
+    if (!name) {
+      showToast('Type a name for the look first', 'warn');
+      input.focus();
+      return;
     }
+    if (_saveCurrentLook(name)) input.value = '';
+  };
+  document.getElementById('btn-save-preset').addEventListener('click', save);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
 
-    /* Optionally save radial center image to localStorage */
-    const radialImgKey = `audio-viz-radial-img-${name}`;
-    if (radialImageState.image) {
-      if (confirm('Include radial center image in this preset?\n(Stored locally only — not in shared links)')) {
-        try {
-          localStorage.setItem(radialImgKey, imageToDataUrl(radialImageState.image));
-        } catch (_) {
-          showToast('Could not save radial image — local storage may be full', 'warn');
-          localStorage.removeItem(radialImgKey);
-        }
-      } else {
-        localStorage.removeItem(radialImgKey);
-      }
-    } else {
-      localStorage.removeItem(radialImgKey);
-    }
-
-    activePresetName = name;
-    const encoded = encodePreset(preset);
-    if (encoded) history.replaceState(null, '', '#' + encoded);
-    refreshPresetGrid();
+  document.getElementById('btn-reset-look').addEventListener('click', () => {
+    if (!confirm('Reset every look setting to its default and clear the background and radial images?\n\nSong details (title, artist, BPM) are kept.')) return;
+    applyPreset({ ...LOOK_DEFAULTS }, { images: 'clear', writeToHash: false });
+    _markModifiedCb();
+    showToast('Look reset to defaults', 'info');
   });
 }

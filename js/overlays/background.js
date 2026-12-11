@@ -60,7 +60,8 @@ function drawBackground(ctx, W, H) {
 function loadBackgroundFromFile(file) {
   if (bgState.objectUrl) URL.revokeObjectURL(bgState.objectUrl);
   const url = URL.createObjectURL(file);
-  bgState.objectUrl = url;
+  bgState.objectUrl  = url;
+  bgState.sourceBlob = file;   /* kept so the session / looks can store it */
   const img = new Image();
   img.onload = () => {
     bgState.image      = img;
@@ -75,17 +76,7 @@ function loadBackgroundFromFile(file) {
 }
 
 function loadBackgroundFromDataUrl(dataUrl) {
-  const img = new Image();
-  img.onload = () => {
-    bgState.image      = img;
-    bgState.pattern    = null;
-    bgState.patternImg = null;
-    const thumb = document.getElementById('bg-thumbnail');
-    thumb.src = dataUrl;
-    thumb.classList.add('visible');
-    document.getElementById('btn-clear-bg').style.display = '';
-  };
-  img.src = dataUrl;
+  return fetch(dataUrl).then(r => r.blob()).then(loadBackgroundFromFile);
 }
 
 function imageToDataUrl(img) {
@@ -104,6 +95,7 @@ function clearBackground() {
     bgState.objectUrl = null;
   }
   bgState.image      = null;
+  bgState.sourceBlob = null;
   bgState.pattern    = null;
   bgState.patternImg = null;
 
@@ -124,7 +116,8 @@ function clearBackground() {
 function loadRadialImageFromFile(file) {
   if (radialImageState.objectUrl) URL.revokeObjectURL(radialImageState.objectUrl);
   const url = URL.createObjectURL(file);
-  radialImageState.objectUrl = url;
+  radialImageState.objectUrl  = url;
+  radialImageState.sourceBlob = file;
   const img = new Image();
   img.onload = () => {
     radialImageState.image = img;
@@ -137,15 +130,7 @@ function loadRadialImageFromFile(file) {
 }
 
 function loadRadialImageFromDataUrl(dataUrl) {
-  const img = new Image();
-  img.onload = () => {
-    radialImageState.image = img;
-    const thumb = document.getElementById('radial-img-thumbnail');
-    thumb.src = dataUrl;
-    thumb.classList.add('visible');
-    document.getElementById('btn-clear-radial-img').style.display = '';
-  };
-  img.src = dataUrl;
+  return fetch(dataUrl).then(r => r.blob()).then(loadRadialImageFromFile);
 }
 
 function clearRadialImage() {
@@ -153,7 +138,8 @@ function clearRadialImage() {
     URL.revokeObjectURL(radialImageState.objectUrl);
     radialImageState.objectUrl = null;
   }
-  radialImageState.image = null;
+  radialImageState.image      = null;
+  radialImageState.sourceBlob = null;
 
   params.radialImgOpacity = 1.0;
 
