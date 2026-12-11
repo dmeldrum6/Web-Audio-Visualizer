@@ -149,7 +149,7 @@
       <span class="nav-icon">💾</span>
       <span class="nav-label">Presets</span>
     </button>
-    <button class="nav-btn" id="nav-text"     data-panel="panel-text"     title="Text Overlay">
+    <button class="nav-btn" id="nav-text"     data-panel="panel-text"     title="Song &amp; Text">
       <span class="nav-icon" style="font-size:14px;font-weight:600;font-style:normal;color:inherit;">Aa</span>
       <span class="nav-label">Text</span>
     </button>
@@ -579,7 +579,7 @@
         </div>
       </div>
 
-      <p class="bg-note">Images are saved locally only and not included in shared links</p>
+      <p class="bg-note">Images are kept with your session and saved looks on this computer, but are not included in shared links</p>
 
     </div>
   </div>
@@ -597,40 +597,65 @@
 
   <div id="panel-presets" class="panel-section">
     <div class="panel-header">
-      <span class="panel-header-title">Presets</span>
+      <span class="panel-header-title">Looks &amp; Presets</span>
       <button class="panel-close-btn" aria-label="Close panel">&#x2715;</button>
     </div>
     <div class="panel-body">
       <div class="preset-grid" id="preset-grid"></div>
-      <button class="btn" id="btn-save-preset" style="margin-top:2px">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2.5"
-             stroke-linecap="round" stroke-linejoin="round">
-          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-          <polyline points="17 21 17 13 7 13 7 21"/>
-          <polyline points="7 3 7 8 15 8"/>
-        </svg>
-        Save current
-      </button>
+      <div class="section-label" style="margin-top:6px">Save current look</div>
+      <div class="preset-save-row">
+        <input type="text" class="text-input" id="ctrl-preset-name"
+               maxlength="40" placeholder="Look name…">
+        <button class="btn" id="btn-save-preset">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2.5"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/>
+            <polyline points="7 3 7 8 15 8"/>
+          </svg>
+          Save
+        </button>
+      </div>
+      <p class="help-note">A look saves everything visual: mode, theme, layers, FX, bindings, beat settings, text styling and images. It doesn't save song details (title, artist, BPM), so it can be reused on any track. Saving with an existing name replaces that look.</p>
+      <button class="btn" id="btn-reset-look">Reset look to defaults</button>
     </div>
   </div>
 
   <div id="panel-text" class="panel-section">
     <div class="panel-header">
-      <span class="panel-header-title">Text Overlay</span>
+      <span class="panel-header-title">Song &amp; Text</span>
       <button class="panel-close-btn" aria-label="Close panel">&#x2715;</button>
     </div>
     <div class="panel-body">
+
+      <div class="section-label">Song</div>
+
+      <div class="ctrl-row">
+        <span class="ctrl-label">Title</span>
+        <input type="text" class="text-input" id="ctrl-song-title"
+               maxlength="80" placeholder="Song title…">
+      </div>
+
+      <div class="ctrl-row">
+        <span class="ctrl-label">Artist</span>
+        <input type="text" class="text-input" id="ctrl-song-artist"
+               maxlength="60" placeholder="Artist name…">
+      </div>
+
+      <p class="help-note">Used by the Lower Third and Artist Card. The title is filled in from the file name when you load a song, and the artist is remembered. Neither is saved into looks.</p>
+
+      <div class="section-label" style="margin-top:8px">Text Overlay</div>
 
       <div class="toggle-row">
         <span class="ctrl-label">Enable</span>
         <button class="toggle-btn" id="ctrl-overlay-enabled" aria-label="Toggle text overlay"></button>
       </div>
 
-      <div class="ctrl-row">
+      <div class="ctrl-row" id="row-overlay-text">
         <span class="ctrl-label">Text</span>
         <input type="text" class="text-input" id="ctrl-overlay-text"
-               maxlength="80" placeholder="Enter overlay text…">
+               maxlength="80" placeholder="Leave blank to show the song title">
       </div>
 
       <div class="ctrl-row">
@@ -674,11 +699,7 @@
       <!-- Lower-third specific controls (shown only when lower-third style is active) -->
       <div id="lower-third-controls" style="display:none">
 
-        <div class="ctrl-row">
-          <span class="ctrl-label">Subtitle</span>
-          <input type="text" class="text-input" id="ctrl-overlay-subtext"
-                 maxlength="80" placeholder="Artist / subtitle…">
-        </div>
+        <p class="help-note" style="margin:0 0 8px">Shows the Song title, with the artist underneath.</p>
 
         <div class="ctrl-row">
           <div class="ctrl-row-header">
@@ -707,18 +728,6 @@
       <div class="toggle-row">
         <span class="ctrl-label">Enable</span>
         <button class="toggle-btn" id="ctrl-artist-card-enabled" aria-label="Toggle artist card"></button>
-      </div>
-
-      <div class="ctrl-row">
-        <span class="ctrl-label">Artist Name</span>
-        <input type="text" class="text-input" id="ctrl-artist-name"
-               maxlength="40" placeholder="Artist name…">
-      </div>
-
-      <div class="ctrl-row">
-        <span class="ctrl-label">Track Title</span>
-        <input type="text" class="text-input" id="ctrl-track-title"
-               maxlength="60" placeholder="Track title…">
       </div>
 
       <input type="file" id="artist-img-file-input" accept="image/jpeg,image/png" style="display:none">
@@ -767,7 +776,7 @@
         <input type="range" id="ctrl-artist-card-timer-duration" min="1" max="30" step="1" value="5">
       </div>
 
-      <p class="preview-note">Image not saved in presets or shared links</p>
+      <p class="help-note">Shows the Song artist and title. The image is remembered between sessions.</p>
 
     </div>
   </div>
@@ -985,6 +994,7 @@
 <script src="js/layers/layer-manager.js"></script>
 <script src="js/ui/toast.js"></script>
 <script src="js/ui/controls.js"></script>
+<script src="js/ui/persist.js"></script>
 <script src="js/ui/presets.js"></script>
 <script src="js/ui/recording.js"></script>
 <script src="js/vendor/mp4-muxer.js"></script>

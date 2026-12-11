@@ -104,7 +104,7 @@ function drawArtistCard(ctx, W, H) {
   ctx.font         = `bold ${NAME_SZ}px system-ui,-apple-system,sans-serif`;
   ctx.textAlign    = 'center';
   ctx.textBaseline = 'middle';
-  const nameText = params.artistCardName.trim() || 'Artist Name';
+  const nameText = params.songArtist.trim() || 'Artist Name';
 
   /* Glow pass — accent color at decaying alpha, offset 1px down */
   if (artistCardGlowAlpha > 0.005) {
@@ -118,11 +118,11 @@ function drawArtistCard(ctx, W, H) {
   ctx.fillText(nameText, cx, nameY, PANEL_W - PAD * 2);
 
   /* Track title — smaller, white at 70% opacity */
-  if (params.artistCardTitle.trim()) {
+  if (params.songTitle.trim()) {
     const titleY = nameY + NAME_SZ / 2 + GAP_NAME_TITLE + TITLE_SZ / 2;
     ctx.font         = `${TITLE_SZ}px system-ui,-apple-system,sans-serif`;
     ctx.fillStyle    = 'rgba(255,255,255,0.7)';
-    ctx.fillText(params.artistCardTitle.trim(), cx, titleY, PANEL_W - PAD * 2);
+    ctx.fillText(params.songTitle.trim(), cx, titleY, PANEL_W - PAD * 2);
   }
 
   ctx.restore();

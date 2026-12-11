@@ -416,7 +416,7 @@ document.getElementById('btn-yt-layout').addEventListener('click', () => {
   params.artistCardEnabled = true;
   params.progressBar       = true;
   params.showTimer         = true;
-  if (params.overlayText.trim()) {
+  if (params.songTitle.trim()) {
     params.overlayEnabled = true;
     params.overlayStyle   = 'lower-third';
     triggerLowerThird();
@@ -702,6 +702,10 @@ fileInput.addEventListener('change', async () => {
     hasSource = true;
     showPlaybackBar(file.name);
     setRecordingBaseName(file.name);
+    /* New song: title from the file name (the artist is kept) */
+    params.songTitle = songTitleFromFilename(file.name);
+    document.getElementById('ctrl-song-title').value = params.songTitle;
+    if (params.overlayEnabled && params.overlayStyle === 'lower-third') triggerLowerThird();
     setFileOnlyButtonsEnabled(true);
   } catch (err) {
     console.error('[AudioEngine] file error:', err);
@@ -766,7 +770,8 @@ canvas.addEventListener('touchend', e => {
 function loadArtistImageFromFile(file) {
   if (artistCardState.objectUrl) URL.revokeObjectURL(artistCardState.objectUrl);
   const url = URL.createObjectURL(file);
-  artistCardState.objectUrl = url;
+  artistCardState.objectUrl  = url;
+  artistCardState.sourceBlob = file;
   const img = new Image();
   img.onload = () => {
     artistCardState.image = img;
@@ -783,7 +788,8 @@ function clearArtistImage() {
     URL.revokeObjectURL(artistCardState.objectUrl);
     artistCardState.objectUrl = null;
   }
-  artistCardState.image = null;
+  artistCardState.image      = null;
+  artistCardState.sourceBlob = null;
   const thumb = document.getElementById('artist-img-thumbnail');
   thumb.classList.remove('visible');
   thumb.src = '';
@@ -1044,7 +1050,7 @@ initMobileDrawer(canvasWrap, isMobile);
 initRightPanel();
 
 /* Init save-preset button */
-initSavePresetButton(() => currentMode);
+initSavePresetButton();
 
 /* Initial preset grid render */
 refreshPresetGrid();
@@ -1056,11 +1062,20 @@ syncControlsToParams(currentMode);
 
 
 /* ═══════════════════════════════════════════════════════════════
-   URL HASH — initial load (must run after presets are wired)
+   STARTUP STATE — restore the last session, then apply a shared
+   link on top of it (must run after presets are wired)
 ═══════════════════════════════════════════════════════════════ */
-(function initFromHash() {
-  const hash = window.location.hash.slice(1);
-  if (!hash) return;
-  const preset = decodePreset(hash);
-  if (preset) applyPreset(preset, false);
+(async function initState() {
+  captureLookDefaults();
+  try {
+    await restoreSession();
+  } catch (err) {
+    console.error('[Session] restore failed:', err);
+  }
+
+  const hash   = window.location.hash.slice(1);
+  const preset = hash ? decodePreset(hash) : null;
+  if (preset) applyPreset(preset, { images: 'keep', writeToHash: false });
+
+  startSessionAutosave();
 })();

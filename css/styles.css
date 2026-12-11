@@ -1236,6 +1236,21 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 2px; }
   gap: 6px;
 }
 
+.help-note {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #6c6c78;
+  margin: 0;
+}
+
+.preset-save-row {
+  display: flex;
+  gap: 6px;
+}
+
+.preset-save-row .text-input { flex: 1; min-width: 0; }
+.preset-save-row .btn        { width: auto; flex: 0 0 auto; }
+
 .preview-note {
   font-size: 10px;
   color: #38383f;

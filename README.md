@@ -27,7 +27,8 @@ A browser-based audio visualizer that reacts in real time to your microphone or 
 - **Audio-reactive background gradient** — procedural background that shifts hue and saturation with the music
 - **YouTube Mode** — 16:9 canvas lock at the chosen export resolution, high-bitrate recording
 - **Theme engine** — sixteen built-in color themes, applied instantly, with per-layer overrides
-- **Preset system** — eight built-in presets plus save/load via localStorage
+- **Looks & presets**: built-in presets plus your own saved looks. A look captures the full visual state (layers, FX, bindings and images included) but never the song details, so it can be reused on every track
+- **Session restore**: everything you set up, including images, song title/artist and export settings, is saved automatically and comes back when you reopen the page
 - **URL sharing** — encode any preset as a shareable link via URL hash
 - **PWA support** — installable and works offline
 
@@ -268,7 +269,9 @@ Plus Arctic, Plasma, Toxic, Inferno, Ocean, Rose, Copper, Void, Solar and Glacie
 
 ## Presets
 
-Presets capture the full visualizer state: mode, analyzer settings, visual controls, theme, beat detection settings, and text overlay.
+A **look** captures the full visual state: mode, analyzer settings, visual controls, theme, beat detection and BPM-clock settings (not the tempo), text overlay styling, background settings and images, layers, FX and audio bindings.
+
+A look never contains **song details** (title, artist, BPM). Those live in the **Song** section of the Song & Text panel, so you can build a channel look once and reuse it on every track.
 
 ### Built-in presets (keyboard: `1` – `8`)
 
@@ -285,9 +288,15 @@ Presets capture the full visualizer state: mode, analyzer settings, visual contr
 
 ### Saving and sharing
 
-- **Save current** — prompts for a name and stores to localStorage
-- **Copy link** — encodes the current preset as a URL hash and copies it to the clipboard
-- Loading a shared URL applies the preset automatically before the first frame renders
+- **Save current look**: type a name and click **Save** (or press Enter). Saving with an existing name updates that look. Background and radial-centre images are saved with the look in the browser's IndexedDB
+- **Reset look to defaults**: returns every look setting to its default and clears the background and radial images. Song details are kept
+- **Copy link**: encodes the current look as a URL hash and copies it to the clipboard. Images are not included in links
+- Opening a shared link applies its look on top of your restored session
+- Looks saved by older versions still load. Their song title/artist are used only to fill empty song fields
+
+### Session restore
+
+The current session is saved automatically about once a second and whenever the tab is hidden or closed. It includes the full look, the song title, artist and BPM, export resolution and frame rate, the active look, and the background, radial-centre and artist images. Reopening the page restores it. The audio file itself is not stored, so load the song again.
 
 ---
 
@@ -299,8 +308,9 @@ Text is drawn directly onto the visualizer canvas each frame, so it is automatic
 
 | Option | Description |
 |---|---|
-| Text | Up to 80 characters (used as the song title in Lower Third style) |
-| Subtitle | Secondary line shown beneath the title in Lower Third style (artist name, genre, etc.) |
+| Song: Title | The song title. Filled in from the file name when you load a song (underscores become spaces, the extension is dropped). Used by the Lower Third and the Artist Card |
+| Song: Artist | The artist name. Remembered between sessions and songs. Used by the Lower Third and the Artist Card |
+| Text | Up to 80 characters for the non-Lower Third styles. Leave blank to show the song title. Hidden in Lower Third style |
 | Enable toggle | Show or hide the overlay without clearing the text |
 | Font size | 24 – 120px |
 | Font family | Sans-serif, Serif, Monospace, Impact, Cursive |
@@ -320,7 +330,7 @@ Text is drawn directly onto the visualizer canvas each frame, so it is automatic
 | **Glitch** | Periodic color offsets, horizontal slices, and random character substitutions |
 | **Wave** | Each character bobs on an individual sine wave, phase-offset from its neighbors |
 | **Spotlight** | Text is stationary; a radial light source drifts in a figure-eight path across it |
-| **Lower Third** | A broadcast-style bar at the bottom of the canvas. A solid accent-colored stripe runs on the left edge; the Text field renders as a large title and the Subtitle field renders smaller beneath it in the accent color. The bar slides up from below on trigger and optionally auto-hides after the set Duration |
+| **Lower Third** | A broadcast-style bar at the bottom of the canvas. A solid accent-colored stripe runs on the left edge; the Song title renders as a large title and the Song artist renders smaller beneath it in the accent color. The bar slides up from below on trigger and optionally auto-hides after the set Duration |
 
 Text overlay settings are saved as part of presets and encoded in shared URLs.
 
@@ -459,6 +469,10 @@ Export MP4 builds the same analysis chain in an `OfflineAudioContext` and encode
 
 ## Suggested Workflow for YouTube Music Videos
 
+**First time:** build your channel's look with the steps below, then save it under **Presets → Save current look**. The artist name only needs typing once.
+
+**Every song after that:** load the song (the title fills itself in from the file name), check the title in **Song & Text**, and click **Export MP4**. Your last look, images and export settings are already restored.
+
 1. Load an audio file and use the **playback controls** to find your start point
 2. Select **4K (2160p)** from the resolution dropdown for maximum upload quality, then click the YT button to lock the 16:9 frame
 3. Open **Layers** (🗂) and stack 2–3 modes — e.g. Terrain at back + Radial at 0.8 opacity + Particles at screen-blend on top
@@ -466,7 +480,7 @@ Export MP4 builds the same analysis chain in an `OfflineAudioContext` and encode
 5. If the track has a steady tempo, enable **BPM Clock** in the Beat panel and tap the tempo — this locks visual pulses to the beat grid rather than peak-chasing
 6. Apply a subtle **FX** pass — **Film Grain** or **VHS** at 0.3 intensity adds filmic texture without overwhelming the visuals
 7. Use **Audio Bindings** to bind a circle or bar strip to bass so those elements pulse independently from the main visualizer
-8. Add a **Lower Third** overlay with the song title and artist name; adjust Duration or leave it always visible
+8. Check the song **Title** and **Artist** in **Song & Text**, then add a **Lower Third** overlay to show them; adjust Duration or leave it always visible
 9. Enable the **Progress Bar** overlay so viewers can see where they are in the track
 10. Dial in **Bloom** and **Trail** to taste — a little of both goes a long way
 11. Click **Export MP4**, choose 4K and 30 or 60 fps, and pick where to save
